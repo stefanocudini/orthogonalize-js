@@ -45,14 +45,58 @@ var geoOrto = L.geoJson(null, {
 	}
 }).addTo(map);
 
-$.getJSON('shape.json', function(geojson) {
+function loadGeojson(geojson) {
+	geoLayer.clearLayers();
+	geoOrto.clearLayers();
 
 	geoLayer.addData(geojson);
 
 	var geojsonOrto = Orthogonalize(OrthoOpts, geojson);
 
 	geoOrto.addData(geojsonOrto);
-    map.setView(geoLayer.getBounds().getCenter(), 15);
+	map.fitBounds(geoLayer.getBounds());
+}
+
+$.getJSON('shape.json', loadGeojson);
+
+var UploadControl = L.Control.extend({
+	options: { position: 'topleft' },
+	onAdd: function() {
+		var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+		var btn = L.DomUtil.create('a', '', container);
+		btn.href = '#';
+		btn.title = 'Upload GeoJSON';
+		btn.setAttribute('role', 'button');
+		btn.innerHTML = '&#128193;';
+		btn.style.fontSize = '16px';
+		var input = L.DomUtil.create('input', '', container);
+		input.type = 'file';
+		input.id = 'geojsonFile';
+		input.accept = '.geojson,.json,application/geo+json,application/json';
+		input.style.display = 'none';
+		L.DomEvent.disableClickPropagation(container);
+		L.DomEvent.on(btn, 'click', function(e) {
+			L.DomEvent.preventDefault(e);
+			input.click();
+		});
+		return container;
+	}
+});
+new UploadControl().addTo(map);
+
+document.getElementById('geojsonFile').addEventListener('change', function(e) {
+	var file = e.target.files[0];
+	if (!file) return;
+	var reader = new FileReader();
+	reader.onload = function() {
+		try {
+			loadGeojson(JSON.parse(reader.result));
+		} catch (err) {
+			alert('Invalid GeoJSON file: ' + err.message);
+		}
+	};
+	reader.readAsText(file);
+	e.target.value = '';
 });
 
 new L.Control.Draw({
